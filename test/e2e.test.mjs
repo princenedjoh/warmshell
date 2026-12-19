@@ -9,7 +9,7 @@ import { Term, terms, SLOW, CLI, sleep } from './lib/term.mjs';
 const home = mkdtempSync(tmpdir() + '/ws');
 const env = { WARMSHELL_HOME: home, SLOW_MS: '200', HOME: home, SHELL: '/bin/bash', BASH_SILENCE_DEPRECATION_WARNING: '1' };
 const cli = (...a) => execFileSync(process.execPath, [CLI, '--ssh', SLOW, ...a], { env: { ...process.env, ...env }, encoding: 'utf8' });
-const open = (name, ...extra) => new Term(['--ssh', SLOW, '--no-udp', ...extra, 'fake', name], { env });
+const open = (name, ...extra) => new Term(['--ssh', SLOW, '--no-udp', ...extra, 'fake', name], { env, cols: 140 });
 const prompt = (t) => /[$#] $/.test(t.s.rowText(t.s.x));
 after(() => {
   for (const t of terms) t.kill();

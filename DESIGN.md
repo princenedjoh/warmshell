@@ -66,5 +66,6 @@ command line). UDP packets that fail authentication are dropped silently. Socket
 ## Known limits
 - The first letter in an unknown place (no recognised prompt) shows after one round trip.
 - Right after Enter, new typing shows once the server has answered.
+- At the right edge, where text wraps to the next line, a letter can wait for one round trip.
 - One window per session: opening it elsewhere moves it there.
 - Sessions do not survive a server reboot. SSH agent forwarding is not kept.

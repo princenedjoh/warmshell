@@ -1,0 +1,26 @@
+{
+  "name": "warmshell",
+  "version": "0.1.0",
+  "description": "A remote terminal that feels local over slow connections: instant typing, instant scrolling, sessions that stay warm.",
+  "license": "MIT",
+  "author": "Prince Nedjoh (https://github.com/princenedjoh)",
+  "repository": { "type": "git", "url": "git+https://github.com/princenedjoh/warmshell.git" },
+  "homepage": "https://github.com/princenedjoh/warmshell#readme",
+  "bugs": { "url": "https://github.com/princenedjoh/warmshell/issues" },
+  "type": "module",
+  "bin": { "warmshell": "src/cli.mjs" },
+  "files": ["src"],
+  "os": ["darwin", "linux"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "bench": "node test/bench.mjs"
+  },
+  "publishConfig": { "access": "public", "provenance": true },
+  "keywords": ["ssh", "mosh", "terminal", "remote", "latency", "tmux", "session", "cli"],
+  "dependencies": {
+    "@lydell/node-pty": "1.2.0-beta.19",
+    "@xterm/addon-unicode11": "0.9.0",
+    "@xterm/headless": "6.0.0"
+  }
+}

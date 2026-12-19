@@ -134,7 +134,7 @@ export class Screen {
     for (const m in this.modes) out += `\x1b[?${m}${this.modes[m] ? 'h' : 'l'}`;
     const md = this.t.modes, A = this.core.buffer;
     out += md.applicationKeypadMode ? '\x1b=' : '\x1b>';
-    out += `\x1b[>4;${this.otherKeys}m\x1b[${this.cursorStyle} q\x1b]0;${this.title}\x07`;
+    out += `\x1b[>4;${this.otherKeys}m\x1b[${this.cursorStyle} q${this.title ? `\x1b]0;${this.title}\x07` : ""}`;
     if (A.scrollTop !== 0 || A.scrollBottom !== this.rows - 1) out += `\x1b[${A.scrollTop + 1};${A.scrollBottom + 1}r`;
     out += this.cursorTo();
     if (md.originMode) out += `\x1b[?6h\x1b[${Math.max(1, A.y - A.scrollTop + 1)};${Math.min(this.x, this.cols - 1) + 1}H`;

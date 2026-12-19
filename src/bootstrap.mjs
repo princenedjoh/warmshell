@@ -65,7 +65,7 @@ export function reach(target, hello, { quiet = false, onInstall } = {}) {
   if (target.host === 'local') { cmd = 'sh'; args = ['-c', script]; } else {
     const [c, ...base] = target.ssh;
     cmd = c;
-    args = [...base, '-T', ...(quiet ? ['-o', 'BatchMode=yes', '-o', 'ControlPath=none', '-o', 'ConnectTimeout=15'] : []),
+    args = [...base, '-T', ...(quiet ? ['-o', 'BatchMode=yes', '-o', 'ControlPath=none', '-o', 'ConnectTimeout=10'] : []),
       '-o', 'ServerAliveInterval=15', target.host, `exec sh -c '${script}'`];
   }
   const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', quiet ? 'ignore' : 'inherit'] });

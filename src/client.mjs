@@ -128,7 +128,7 @@ export async function attach(target, session, { create = true, predict = 'auto',
     const reader = new MsgReader(onMsg);
     const conn = new Conn({ onData: (d) => { if (!over) reader.push(d); }, onProbeReply: (l) => { if (l.kind === 'udp' && !l.closed && conn.link !== l) useLink(l); } });
     const receive = (p, l) => { conn.receive(p, l); guess.setRtt(conn.srtt); };
-    let ssh = null, sshLink = null, dialing = null, retryAt = 0, udpAddr = null, udpPort = first.reply.udpPort, udpSock = null, udpLink = null, probes = 0, lastProbe = 0, udpSince = 0;
+    let ssh = null, sshLink = null, dials = new Set(), retryAt = 0, udpAddr = null, udpPort = first.reply.udpPort, udpSock = null, udpLink = null, probes = 0, lastProbe = 0, udpSince = 0;
 
     function useLink(l) {
       conn.setLink(l);
@@ -157,20 +157,23 @@ export async function attach(target, session, { create = true, predict = 'auto',
       udpSock = sock; udpLink = l;
       return l;
     }
+    // A login started while the network is down can hang, so start a new one every few seconds and take the first that works.
+    function stopDials(except) { for (const d of dials) if (d !== except) d.child.kill(); dials.clear(); }
     function redial() {
-      if (dialing || now() < retryAt) return;
+      if (dials.size >= 3 || now() < retryAt) return;
+      retryAt = now() + 4000;
       const d = reach(target, { ...hello, op: 'resume' }, { quiet: true });
-      dialing = d;
+      dials.add(d);
       const timer = setTimeout(() => d.child.kill(), 30000);
-      const end = () => { clearTimeout(timer); if (dialing === d) dialing = null; retryAt = now() + 3000; };
       d.then((r) => {
-        end();
-        if (over) return r.child.kill();
+        clearTimeout(timer);
+        if (over || !dials.has(d)) return r.child.kill();
+        stopDials(d);
         if (r.reply.ok) { if (r.reply.udpPort) udpPort = r.reply.udpPort; adopt(r); return; }
         r.child.kill();
         if (r.reply.error === 'gone') finish(1, `session "${session}" is no longer waiting for this window: it ended, the server restarted, or it was opened elsewhere`);
         else finish(1, r.reply.error);
-      }, end);
+      }, () => { clearTimeout(timer); dials.delete(d); });
     }
 
     let offline = false, lastTick = Date.now();
@@ -182,12 +185,12 @@ export async function attach(target, session, { create = true, predict = 'auto',
       const silent = conn.silentFor, down = silent > patience || (conn.link?.closed && conn.link.kind === 'ssh');
       if (silent > 2000) conn.ping();
       if (down) {
-        // Try both ways back: the same UDP session from a fresh socket, and a new SSH login.
-        if (useUdp && udpLink && conn.link?.kind === 'udp' && now() - lastProbe > 4000) { lastProbe = now(); const l = openUdp(); if (l) useLink(l); }
-        if (sshLink && conn.link === sshLink && silent > patience * 2) { ssh?.kill(); sshLink = null; }
-        if (!sshLink) redial(); else if (conn.link !== sshLink) useLink(sshLink);
+        // Try both ways back at once: UDP from a fresh socket, and a new SSH login. The first to answer wins.
+        if (useUdp && now() - lastProbe > 2500) { lastProbe = now(); const l = openUdp(); if (l) conn.probe(l); }
+        if (sshLink && (conn.link !== sshLink || silent > patience * 2)) { const c = ssh; ssh = null; sshLink = null; c?.kill(); }
+        if (!sshLink) redial();
       } else {
-        if (dialing && conn.link?.kind === 'udp' && silent < 1500) { dialing.child.kill(); }
+        if (dials.size && conn.link?.kind === 'udp' && silent < 1500) stopDials();
         if (conn.link?.kind === 'ssh' && useUdp && udpAddr && now() - lastProbe > (probes < 8 ? 900 : 15000)) {
           lastProbe = now(); probes++;
           const l = udpLink && probes < 8 && !udpLink.closed ? udpLink : openUdp();
@@ -214,7 +217,7 @@ export async function attach(target, session, { create = true, predict = 'auto',
       inp.off('data', onInput); inp.setRawMode(false); inp.pause();
       out.off('resize', onResize);
       setTimeout(() => { // let the goodbye leave
-        ssh?.kill(); dialing?.child.kill();
+        ssh?.kill(); stopDials();
         try { udpSock?.close(); } catch {}
         resolve({ code, message });
       }, 60);

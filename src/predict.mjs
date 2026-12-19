@@ -117,7 +117,6 @@ export class Predictor {
   }
   trust() {
     this.doubt = false;
-    if (this.trusted) return;
     this.trusted = true;
     const p = this.s.rowText(this.start);
     if (/\S\s$/.test(p) && PROMPT.test(p) && !this.known.includes(p)) { this.known.push(p); if (this.known.length > 20) this.known.shift(); }
@@ -132,7 +131,9 @@ export class Predictor {
     if (w.kind !== 'soft') {
       this.doubt = w.kind === 'esc';
       this.trusted = !this.doubt && this.context();
-      this.start = this.s.x;
+      // On a line that begins with a known prompt, everything after the prompt can be edited.
+      const before = this.s.rowText(this.s.x), k = this.trusted && this.known.find((p) => before.startsWith(p));
+      this.start = k ? Math.min(k.length, this.s.x) : this.s.x;
     }
     this.epochRow = this.s.absRow;
     for (const q of rest) this.key(q.k, q.seq);

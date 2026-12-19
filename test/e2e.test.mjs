@@ -1,17 +1,23 @@
 // The real client and server on this machine, through a stand-in for ssh that adds 200 ms each way.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { Term, SLOW, CLI, sleep } from './lib/term.mjs';
+import { Term, terms, SLOW, CLI, sleep } from './lib/term.mjs';
 
 const home = mkdtempSync(tmpdir() + '/ws');
 const env = { WARMSHELL_HOME: home, SLOW_MS: '200', HOME: home, SHELL: '/bin/bash', BASH_SILENCE_DEPRECATION_WARNING: '1' };
 const cli = (...a) => execFileSync(process.execPath, [CLI, '--ssh', SLOW, ...a], { env: { ...process.env, ...env }, encoding: 'utf8' });
 const open = (name, ...extra) => new Term(['--ssh', SLOW, '--no-udp', ...extra, 'fake', name], { env });
 const prompt = (t) => /[$#] $/.test(t.s.rowText(t.s.x));
-after(() => rmSync(home, { recursive: true, force: true }));
+after(() => {
+  for (const t of terms) t.kill();
+  try { cli('kill', 'one', 'fake'); } catch {}
+  try { process.stderr.write(readFileSync(home + '/daemon.log', 'utf8')); } catch {}
+  rmSync(home, { recursive: true, force: true });
+  setTimeout(() => process.exit(), 500); // a failed test must not leave the run hanging
+});
 
 test('end to end', { timeout: 120000 }, async () => {
   const t = open('one');

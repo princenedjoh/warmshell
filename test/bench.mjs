@@ -1,10 +1,10 @@
 // Measures warmshell over the slow lab network. First: test/lab.sh up 250 [loss]. Then:
 //   node test/bench.mjs "<ssh command>" <host> [scenario...]
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Term, sleep } from './lib/term.mjs';
+import { Term, CLI, sleep } from './lib/term.mjs';
 
 const [ssh, host, ...want] = process.argv.slice(2);
 const HOME = process.env.BENCH_HOME || mkdtempSync(tmpdir() + '/wsbench');
@@ -128,4 +128,10 @@ const S = {
 const names = want.length ? want : Object.keys(S);
 // Names joined with + run at the same time.
 for (const group of names) await Promise.all(group.split('+').map((n) => S[n]().catch((e) => { log(n, 'FAIL', e.message); process.exitCode = 1; })));
+// Clean up: end the sessions this run started.
+try {
+  for (const f of readdirSync(HOME + '/run')) if (f.endsWith('.sock')) execFileSync(process.execPath, [CLI, 'kill', f.slice(0, -5), 'local'], { env: { ...process.env, WARMSHELL_HOME: HOME }, stdio: 'ignore' });
+  await sleep(3500);
+  if (!process.env.BENCH_HOME) rmSync(HOME, { recursive: true, force: true });
+} catch {}
 process.exit();

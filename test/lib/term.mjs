@@ -7,6 +7,8 @@ export const CLI = fileURLToPath(new URL('../../src/cli.mjs', import.meta.url));
 export const SLOW = `${process.execPath} ${fileURLToPath(new URL('./slow-ssh.mjs', import.meta.url))}`;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+export const terms = new Set();
+
 export class Term {
   constructor(args, { cols = 80, rows = 24, env = {}, wrap = [] } = {}) {
     this.s = new Screen(cols, rows, 20000);
@@ -16,7 +18,8 @@ export class Term {
     const cmd = [...wrap, process.execPath, CLI, ...args];
     this.p = pty.spawn(cmd[0], cmd.slice(1), { cols, rows, env: e, name: 'xterm-256color', cwd: '/' });
     this.p.onData((d) => { this.raw += d; this.s.write(d); this.check(); });
-    this.p.onExit(() => { this.exited = true; this.check(); });
+    terms.add(this);
+    this.p.onExit(() => { terms.delete(this); this.exited = true; this.check(); });
     this.s.t.onData((d) => this.p.write(d));
   }
   check() { this.waits = this.waits.filter((w) => !w()); }

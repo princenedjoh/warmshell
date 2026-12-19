@@ -16,11 +16,8 @@ A remote terminal that feels local over slow connections.
 ## Install
 Needs Node 20 or newer on both sides. No root needed on the server.
 
-Until the first npm release, install from a copy of this repo on your own computer:
-
 ```sh
-git clone https://github.com/princenedjoh/warmshell.git && cd warmshell
-npm install && npm install -g .
+npm install -g warmshell
 ```
 
 You do not install anything on the server yourself: the first connection puts the server part in `~/.warmshell`.
